@@ -1,14 +1,22 @@
-name: npm release
+name: Release
 
 on:
   workflow_dispatch:
     inputs:
+      bump:
+        description: Open a version PR or use the version already on main
+        type: choice
+        default: current
+        options:
+          - current
+          - patch
+          - minor
+          - major
       version:
-        description: Exact reviewed package.json version
-        required: true
+        description: Optional assertion of the exact version on main (current only)
         type: string
       publish:
-        description: Publish via npm OIDC (requires existing package and trusted publisher)
+        description: Publish the current version via npm OIDC after approval
         default: false
         type: boolean
 
@@ -19,8 +27,86 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version-pr:
+    if: github.repository == 'fortemate/dicechess-bot-runtime-js' && github.ref == 'refs/heads/main' && inputs.bump != 'current'
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.8.2"
+      - name: Open a version bump pull request
+        env:
+          BUMP: ${{ inputs.bump }}
+          EXPECTED_VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$BUMP" in
+            patch|minor|major) ;;
+            *) echo "::error::Select patch, minor, or major to open a version PR."; exit 1 ;;
+          esac
+          if [[ -n "$EXPECTED_VERSION" || "$PUBLISH" == true ]]; then
+            echo "::error::The version and publish inputs apply only to current."
+            exit 1
+          fi
+
+          current=$(node -p "require('./package.json').version")
+          next=$(npm version "$BUMP" --no-git-tag-version --ignore-scripts)
+          next=${next#v}
+          npm pkg set publishConfig.tag=latest
+          node --input-type=module - "$current" "$next" <<'NODE'
+          import { registryIntegrity } from "./scripts/npm-release.mjs";
+          const [current, next] = process.argv.slice(2);
+          if (await registryIntegrity(current) === null)
+            throw new Error(`Version ${current} is already prepared on main. Release it with current before bumping.`);
+          if (await registryIntegrity(next) !== null)
+            throw new Error(`Version ${next} already exists in npm. Reconcile main with the registry before bumping.`);
+          NODE
+
+          branch="chore/release-$next"
+          ref="refs/heads/$branch"
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --state open --json url --jq '.[0].url // ""')
+          if [[ -z "$pr" ]]; then
+            main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::Main changed after dispatch. Run Release again from the current main."
+              exit 1
+            fi
+            remote=$(git ls-remote --heads origin "$ref" | cut -f1)
+            if [[ -z "$remote" ]]; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" >/dev/null
+              remote=$GITHUB_SHA
+            fi
+            if [[ "$remote" == "$GITHUB_SHA" ]]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -- package.json package-lock.json
+              git commit -m "chore: bump npm runtime to $next"
+              git push origin "HEAD:$ref"
+            else
+              git fetch origin "$ref"
+              if [[ "$(git rev-parse FETCH_HEAD^)" != "$GITHUB_SHA" ]] || ! git diff --quiet FETCH_HEAD; then
+                echo "::error::Release branch $branch already exists with different changes."
+                exit 1
+              fi
+            fi
+            pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+              --title "chore: bump npm runtime to $next" \
+              --body "Prepare npm version $next. After merging, run **Release** with **current** and **publish** selected.")
+          fi
+          {
+            echo "## Version PR for $next"
+            echo "$pr"
+            echo "Approve the PR workflow runs if GitHub asks. After merging, run Release with current and publish selected."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   check:
-    if: github.repository == 'fortemate/dicechess-bot-runtime-js' && github.ref == 'refs/heads/main'
+    if: github.repository == 'fortemate/dicechess-bot-runtime-js' && github.ref == 'refs/heads/main' && inputs.bump == 'current'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -50,6 +136,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       manifest: ${{ steps.bundle.outputs.manifest }}
+      version: ${{ steps.bundle.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,12 +153,19 @@ jobs:
       - name: Bind archive to reviewed version and commit
         id: bundle
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          EXPECTED_VERSION: ${{ inputs.version }}
         run: |
-          digest=$(node scripts/npm-release.mjs prepare "$RUNNER_TEMP/npm-release" "$RELEASE_VERSION" "$GITHUB_SHA")
+          version=$(node -p "require('./package.json').version")
+          if [[ -n "$EXPECTED_VERSION" && "$version" != "$EXPECTED_VERSION" ]]; then
+            echo "::error::The requested version does not match package.json on main."
+            exit 1
+          fi
+          digest=$(node scripts/npm-release.mjs prepare "$RUNNER_TEMP/npm-release" "$version" "$GITHUB_SHA")
           echo "manifest=$digest" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           {
             echo '## Verified npm release bundle (not publication evidence)'
+            echo "Version: $version"
             echo "Commit: $GITHUB_SHA"
             echo "Manifest integrity: $digest"
             echo '```json'
@@ -108,7 +202,7 @@ jobs:
           path: ${{ runner.temp }}/npm-release/
       - name: Verify and publish without dependency installation or lifecycle scripts
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           MANIFEST_INTEGRITY: ${{ needs.prepare.outputs.manifest }}
         run: |
           npm --version
