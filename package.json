@@ -1,6 +1,6 @@
 {
   "name": "@fortemate/dicechess-bot-runtime",
-  "version": "0.1.0-alpha.2",
+  "version": "1.0.0",
   "description": "Portable authenticated Dice Chess webhook runtime for TypeScript.",
   "type": "module",
   "license": "MIT",
@@ -13,7 +13,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "next",
+    "tag": "latest",
     "registry": "https://registry.npmjs.org/"
   },
   "homepage": "https://github.com/fortemate/dicechess-bot-runtime-js#readme",

@@ -78,7 +78,7 @@ try {
   assert.equal(metadata.version, source.version);
   assert.deepEqual(metadata.publishConfig, {
     access: "public",
-    tag: "next",
+    tag: source.version.includes("-") ? "next" : "latest",
     registry: "https://registry.npmjs.org/",
   });
   assert.equal(metadata.type, "module");

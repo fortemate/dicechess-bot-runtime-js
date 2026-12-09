@@ -65,9 +65,9 @@ No account configuration or publication is performed by this change.
 
 Merge a reviewed version change in package.json and package-lock.json. Run the
 workflow on `main` with the exact version and **publish selected**, then approve
-the environment after inspecting the bundle. Prereleases use `next`. A future
-stable release also requires updating `publishConfig.tag` and its package-check
-expectation to `latest`.
+the environment after inspecting the bundle. Set `publishConfig.tag` to
+`latest` for stable versions or `next` for prereleases. The package check and
+release workflow verify that the tag matches the version.
 
 An existing version is skipped only if its integrity matches; it is never retagged.
 Different bytes, authentication errors, and unexpected registry responses fail

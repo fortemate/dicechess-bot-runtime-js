@@ -16,8 +16,8 @@ The library must not depend on the engine, Jev, prompts, or any playing strategy
 Portable core logic and the thin Node.js HTTP adapter are tested separately.
 
 The [npm package](https://www.npmjs.com/package/@fortemate/dicechess-bot-runtime)
-ships ESM and TypeScript declarations with no runtime dependencies. Prereleases
-use the `next` tag.
+ships ESM and TypeScript declarations with no runtime dependencies. Stable
+releases use the `latest` tag and prereleases use `next`.
 Exports are the package root and `/node`; internals,
 fixtures, and build tools are not part of the package API.
 
