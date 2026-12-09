@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: en-US
+
+reviews:
+  profile: assertive
+  high_level_summary: false
+  poem: false
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^main$"
+    ignore_usernames:
+      - "dependabot[bot]"
+  path_instructions:
+    - path: "src/**"
+      instructions: |
+        Preserve the supported Node.js and Deno APIs and keep the portable core
+        free of Node-specific dependencies. Check signature verification against
+        the original request bytes, pending-key-only v2 verification, and
+        sanitized error responses. Bind fetched move trees to the original
+        version, DFEN, and dice phase. Keep retries within the delivery deadline
+        and require a complete legal path for the returned turn.
+    - path: "tests/**"
+      instructions: |
+        Preserve the shared webhook fixtures and the packed-package consumer
+        checks. Cover changes to signed payloads, stale move trees, or retry
+        behavior on both Node.js and Deno where applicable.
+    - path: ".github/workflows/**"
+      instructions: |
+        Check pinned action commit SHAs and job-level permissions. In the npm
+        workflow, keep OIDC scoped to the publishing job and require verification
+        of the exact tested archive before publishing.
+    - path: "scripts/npm-release.mjs"
+      instructions: |
+        Check that the release is bound to the reviewed commit, version, and
+        archive integrity. Preserve the refusal to publish when a version
+        already exists with different bytes.
