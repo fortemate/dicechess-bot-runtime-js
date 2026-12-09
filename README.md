@@ -4,8 +4,7 @@ Shared TypeScript runtime for Dice Chess webhook bots.
 
 **Status: portable webhook implementation.** Authenticated request handling,
 typed strategies, fallback retrieval, deadlines, and bounded local deduplication
-are implemented and covered by offline tests. No npm package is published;
-consumer migration and live gameplay validation remain separate milestones.
+are implemented and covered by offline tests.
 
 ## Scope
 
@@ -16,10 +15,9 @@ construction. Bot authors supply playing decisions.
 The library must not depend on the engine, Jev, prompts, or any playing strategy.
 Portable core logic and the thin Node.js HTTP adapter are tested separately.
 
-Local package name: `@fortemate/dicechess-bot-runtime`, ESM with TypeScript
-declarations. The first release candidate is `0.1.0-alpha.1`, configured for public
-npm access under the `next` tag. It has no runtime dependencies. Publication is
-an owner-only step; this preparation does not reserve the name or publish it.
+The [npm package](https://www.npmjs.com/package/@fortemate/dicechess-bot-runtime)
+ships ESM and TypeScript declarations with no runtime dependencies. Stable
+releases use the `latest` tag and prereleases use `next`.
 Exports are the package root and `/node`; internals,
 fixtures, and build tools are not part of the package API.
 
