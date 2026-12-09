@@ -2,9 +2,10 @@
 
 ## GitHub Actions (recommended)
 
-The **npm release** workflow (`npm-publish.yaml`) follows the engine's checked
-artifact/OIDC pattern, without its JVM/Wasm builds, mirrors, tags, or version-bump
-automation. It runs only on manual dispatch on `main` in this repository.
+The **Release** workflow (`npm-publish.yaml`) runs only on manual dispatch on
+`main` in this repository. Select `patch`, `minor`, or `major` to open a PR
+that updates the package manifest and lockfile. Select `current` to build the
+reviewed version already on `main`.
 
 It validates Node 22/24/26 and Deno, then packs and tests the exact archive, retaining
 it with a commit/version/SHA-512 manifest as `npm-release-<run-id>-<run-attempt>`
@@ -18,7 +19,8 @@ No permanent npm token is needed. Agents must not dispatch the workflow.
 npm requires a package to exist before configuring its Trusted Publisher. The
 engine's trust does not authorize this new package. For the first version:
 
-1. Run **npm release** on `main`, enter `0.1.0-alpha.1`, and leave **publish unchecked**.
+1. Run **Release** on `main` with `current` selected and **publish unchecked**.
+   The examples below use the original bootstrap version, `0.1.0-alpha.1`.
 2. Wait for successful checks and download/extract the artifact into a new directory.
    From the exact source commit, verify against the checksum from the job summary:
 
@@ -63,11 +65,19 @@ No account configuration or publication is performed by this change.
 
 ### Subsequent versions and recovery
 
-Merge a reviewed version change in package.json and package-lock.json. Run the
-workflow on `main` with the exact version and **publish selected**, then approve
-the environment after inspecting the bundle. Set `publishConfig.tag` to
-`latest` for stable versions or `next` for prereleases. The package check and
-release workflow verify that the tag matches the version.
+1. Run **Release** on `main` and select `patch`, `minor`, or `major`. Leave
+   **publish** unchecked. Open the PR linked in the run summary. Approve its
+   workflow runs if GitHub prompts you, then review and merge the version change.
+2. Run **Release** again on `main` with `current` and **publish** selected.
+   The workflow reads the version from `package.json`. The optional **version**
+   input can assert an expected version. Inspect the tested bundle and approve
+   the `npm` environment.
+
+If the version on `main` is already prepared and missing from npm, start with
+step 2. A version bump requires the current version to exist in npm. The
+generated PR sets `publishConfig.tag` to `latest`; for a manually prepared
+prerelease, use `next`. The package check and release workflow verify that the
+tag matches the version.
 
 An existing version is skipped only if its integrity matches; it is never retagged.
 Different bytes, authentication errors, and unexpected registry responses fail
